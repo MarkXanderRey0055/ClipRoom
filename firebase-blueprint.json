@@ -1,0 +1,242 @@
+{
+  "entities": {
+    "Lobby": {
+      "title": "Lobby",
+      "description": "A code-gated collaborative paste room owned by its creator.",
+      "type": "object",
+      "properties": {
+        "lobbyId": {
+          "type": "string",
+          "description": "Short unique lobby code matching the document ID.",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable name of the lobby.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the lobby creator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Display name of the lobby creator.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the lobby was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the lobby metadata was last updated."
+        }
+      },
+      "required": [
+        "lobbyId",
+        "name",
+        "ownerId",
+        "ownerName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LobbyMember": {
+      "title": "LobbyMember",
+      "description": "Membership record granting real-time collaborative access to an existing lobby.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the member.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the member.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "lobbyId": {
+          "type": "string",
+          "description": "Parent lobby code.",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Role within the lobby.",
+          "enum": ["owner", "member"]
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user joined the lobby."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "lobbyId",
+        "role",
+        "joinedAt"
+      ]
+    },
+    "Paste": {
+      "title": "Paste",
+      "description": "A collaborative text snippet block inside a lobby that opens as a live notepad.",
+      "type": "object",
+      "properties": {
+        "pasteId": {
+          "type": "string",
+          "description": "Unique paste identifier matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lobbyId": {
+          "type": "string",
+          "description": "Parent lobby code.",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Optional title for the paste card.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "content": {
+          "type": "string",
+          "description": "Full text content of the paste block.",
+          "minLength": 0,
+          "maxLength": 200000
+        },
+        "syntaxMode": {
+          "type": "string",
+          "description": "Display typography mode in the notepad editor.",
+          "enum": ["code", "plain"]
+        },
+        "authorId": {
+          "type": "string",
+          "description": "UID of the user who created this paste.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the original paste author.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "lastEditedById": {
+          "type": "string",
+          "description": "UID of the member who last edited this paste.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastEditedByName": {
+          "type": "string",
+          "description": "Display name of the member who last edited this paste.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the paste was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the paste was last edited."
+        }
+      },
+      "required": [
+        "pasteId",
+        "lobbyId",
+        "title",
+        "content",
+        "syntaxMode",
+        "authorId",
+        "authorName",
+        "lastEditedById",
+        "lastEditedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserLobbyLink": {
+      "title": "UserLobbyLink",
+      "description": "User-scoped sidebar bookmark referencing an owned or joined lobby.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the bookmark owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lobbyId": {
+          "type": "string",
+          "description": "Code of the referenced lobby.",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lobbyName": {
+          "type": "string",
+          "description": "Cached lobby display name for fast sidebar rendering.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "description": "User's role in the referenced lobby.",
+          "enum": ["owner", "member"]
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the link was added."
+        }
+      },
+      "required": ["userId", "lobbyId", "lobbyName", "role", "joinedAt"]
+    }
+  },
+  "firestore": {
+    "/lobbies/{lobbyId}": {
+      "schema": { "$ref": "#/entities/Lobby" },
+      "description": "Top-level collection of code-gated lobbies. Only members can read; only owners can rename or delete."
+    },
+    "/lobbies/{lobbyId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/LobbyMember" },
+      "description": "Subcollection tracking members of a lobby. Membership is granted when the lobby code exists."
+    },
+    "/lobbies/{lobbyId}/pastes/{pasteId}": {
+      "schema": { "$ref": "#/entities/Paste" },
+      "description": "Subcollection of real-time collaborative paste blocks belonging to a lobby."
+    },
+    "/users/{userId}/lobbyLinks/{lobbyId}": {
+      "schema": { "$ref": "#/entities/UserLobbyLink" },
+      "description": "User-private list of owned and joined lobbies for persistent sidebar navigation."
+    }
+  }
+}

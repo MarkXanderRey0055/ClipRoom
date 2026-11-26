@@ -1,0 +1,236 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Global Safety Net (Default Deny)
+    // -------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Hardened Global Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLobbyId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 32 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (Synchronized with firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidLobby(data, lobbyId) {
+      return data.keys().hasAll([
+          'lobbyId', 'name', 'ownerId', 'ownerName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'lobbyId', 'name', 'ownerId', 'ownerName', 'createdAt', 'updatedAt'
+        ])
+        && data.lobbyId is string
+        && isValidLobbyId(data.lobbyId)
+        && data.lobbyId == lobbyId
+        && data.name is string
+        && data.name.size() >= 1 && data.name.size() <= 80
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerName is string
+        && data.ownerName.size() >= 1 && data.ownerName.size() <= 24
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLobbyMember(data, lobbyId, memberId) {
+      return data.keys().hasAll([
+          'userId', 'displayName', 'lobbyId', 'role', 'joinedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'displayName', 'lobbyId', 'role', 'joinedAt'
+        ])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == memberId
+        && data.displayName is string
+        && data.displayName.size() >= 1 && data.displayName.size() <= 24
+        && data.lobbyId is string
+        && isValidLobbyId(data.lobbyId)
+        && data.lobbyId == lobbyId
+        && data.role is string
+        && data.role in ['owner', 'member']
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidPaste(data, lobbyId, pasteId) {
+      return data.keys().hasAll([
+          'pasteId', 'lobbyId', 'title', 'content', 'syntaxMode',
+          'authorId', 'authorName', 'lastEditedById', 'lastEditedByName',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'pasteId', 'lobbyId', 'title', 'content', 'syntaxMode',
+          'authorId', 'authorName', 'lastEditedById', 'lastEditedByName',
+          'createdAt', 'updatedAt'
+        ])
+        && data.pasteId is string
+        && isValidId(data.pasteId)
+        && data.pasteId == pasteId
+        && data.lobbyId is string
+        && isValidLobbyId(data.lobbyId)
+        && data.lobbyId == lobbyId
+        && data.title is string
+        && data.title.size() <= 120
+        && data.content is string
+        && data.content.size() <= 200000
+        && data.syntaxMode is string
+        && data.syntaxMode in ['code', 'plain']
+        && data.authorId is string
+        && isValidId(data.authorId)
+        && data.authorName is string
+        && data.authorName.size() >= 1 && data.authorName.size() <= 24
+        && data.lastEditedById is string
+        && isValidId(data.lastEditedById)
+        && data.lastEditedByName is string
+        && data.lastEditedByName.size() >= 1 && data.lastEditedByName.size() <= 24
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserLobbyLink(data, userId, lobbyId) {
+      return data.keys().hasAll([
+          'userId', 'lobbyId', 'lobbyName', 'role', 'joinedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'lobbyId', 'lobbyName', 'role', 'joinedAt'
+        ])
+        && data.userId is string
+        && isValidId(data.userId)
+        && data.userId == userId
+        && data.lobbyId is string
+        && isValidLobbyId(data.lobbyId)
+        && data.lobbyId == lobbyId
+        && data.lobbyName is string
+        && data.lobbyName.size() >= 1 && data.lobbyName.size() <= 80
+        && data.role is string
+        && data.role in ['owner', 'member']
+        && data.joinedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /lobbies/{lobbyId}
+    // -------------------------------------------------------------------------
+    match /lobbies/{lobbyId} {
+      // Anyone with the lobbyId can read that lobby. Listing all lobbies is disallowed.
+      allow get: if isValidLobbyId(lobbyId);
+      allow list: if false;
+
+      // Anyone can create a lobby with a valid lobbyId format
+      allow create: if isValidLobbyId(lobbyId)
+        && isValidLobby(incoming(), lobbyId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/lobbies/$(lobbyId)/members/$(incoming().ownerId));
+
+      allow update: if isValidLobbyId(lobbyId)
+        && isValidLobby(incoming(), lobbyId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().lobbyId == existing().lobbyId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']);
+
+      allow delete: if isValidLobbyId(lobbyId);
+
+      // -----------------------------------------------------------------------
+      // Subcollection: /lobbies/{lobbyId}/members/{memberId}
+      // -----------------------------------------------------------------------
+      match /members/{memberId} {
+        allow get: if isValidLobbyId(lobbyId) && isValidId(memberId);
+        allow list: if false;
+
+        allow create: if isValidLobbyId(lobbyId)
+          && isValidId(memberId)
+          && isValidLobbyMember(incoming(), lobbyId, memberId)
+          && incoming().joinedAt == request.time
+          && (
+            (incoming().role == 'owner'
+              && existsAfter(/databases/$(database)/documents/lobbies/$(lobbyId))
+              && getAfter(/databases/$(database)/documents/lobbies/$(lobbyId)).data.ownerId == memberId)
+            ||
+            (incoming().role == 'member'
+              && exists(/databases/$(database)/documents/lobbies/$(lobbyId)))
+          );
+
+        allow update: if false;
+        allow delete: if isValidLobbyId(lobbyId) && isValidId(memberId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Subcollection: /lobbies/{lobbyId}/pastes/{pasteId}
+      // -----------------------------------------------------------------------
+      match /pastes/{pasteId} {
+        allow get: if isValidLobbyId(lobbyId) && isValidId(pasteId);
+        allow list: if isValidLobbyId(lobbyId);
+
+        allow create: if isValidLobbyId(lobbyId)
+          && isValidId(pasteId)
+          && isValidPaste(incoming(), lobbyId, pasteId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/lobbies/$(lobbyId));
+
+        allow update: if isValidLobbyId(lobbyId)
+          && isValidId(pasteId)
+          && isValidPaste(incoming(), lobbyId, pasteId)
+          && incoming().pasteId == existing().pasteId
+          && incoming().lobbyId == existing().lobbyId
+          && incoming().authorId == existing().authorId
+          && incoming().authorName == existing().authorName
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'content', 'syntaxMode', 'lastEditedById', 'lastEditedByName', 'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/lobbies/$(lobbyId));
+
+        allow delete: if isValidLobbyId(lobbyId) && isValidId(pasteId);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /users/{userId}/lobbyLinks/{lobbyId}
+    // -------------------------------------------------------------------------
+    match /users/{userId}/lobbyLinks/{lobbyId} {
+      allow get: if isValidId(userId) && isValidLobbyId(lobbyId);
+      allow list: if isValidId(userId);
+
+      allow create: if isValidId(userId)
+        && isValidLobbyId(lobbyId)
+        && isValidUserLobbyLink(incoming(), userId, lobbyId)
+        && incoming().joinedAt == request.time
+        && existsAfter(/databases/$(database)/documents/lobbies/$(lobbyId)/members/$(userId));
+
+      allow update: if isValidId(userId)
+        && isValidLobbyId(lobbyId)
+        && isValidUserLobbyLink(incoming(), userId, lobbyId)
+        && incoming().userId == existing().userId
+        && incoming().lobbyId == existing().lobbyId
+        && incoming().role == existing().role
+        && incoming().joinedAt == existing().joinedAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lobbyName']);
+
+      allow delete: if isValidId(userId) && isValidLobbyId(lobbyId);
+    }
+  }
+}
