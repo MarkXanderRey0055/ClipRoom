@@ -18,3 +18,6 @@ coverage/
 # Agent & AI tool metadata
 .antigravity/
 .agents/
+
+# Applet credentials config
+firebase-applet-config.json

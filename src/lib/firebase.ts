@@ -1,12 +1,26 @@
 import { initializeApp } from 'firebase/app';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+
+// Read from Vite environment variables first
+const env = import.meta.env;
+
+export const FIREBASE_PROJECT_ID =
+  env.VITE_FIREBASE_PROJECT_ID || 'gen-lang-client-0218495765';
+export const FIRESTORE_DATABASE_ID =
+  env.VITE_FIREBASE_FIRESTORE_DATABASE_ID || 'ai-studio-5c00617c-f51b-4e9f-af1d-1caaf3b2bebd';
+
+const firebaseConfig = {
+  projectId: FIREBASE_PROJECT_ID,
+  appId: env.VITE_FIREBASE_APP_ID || '',
+  apiKey: env.VITE_FIREBASE_API_KEY || '',
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || `${FIREBASE_PROJECT_ID}.firebaseapp.com`,
+  firestoreDatabaseId: FIRESTORE_DATABASE_ID,
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || `${FIREBASE_PROJECT_ID}.firebasestorage.app`,
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
+};
 
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-
-export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
-export const FIRESTORE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
+export const db = getFirestore(app, FIRESTORE_DATABASE_ID);
 
 export enum OperationType {
   CREATE = 'create',
